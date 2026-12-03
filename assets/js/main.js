@@ -120,8 +120,8 @@ const translations = {
     'ct.opt.partner':  "Partenariat",
     'ct.opt.press':    "Presse / Médias",
     'ct.opt.other':    "Autre",
-    'ct.hiring.tag':   "Nous recrutons",
-    'ct.hiring.text':  "Hydrodomus agrandit son équipe. Si vous souhaitez nous rejoindre, sélectionnez « Candidature / Recrutement » dans le formulaire et présentez-vous. Nous n’avons pas de liste de postes fixe pour le moment.",
+    'ct.hiring.tag':   "Recrutement en France",
+    'ct.hiring.text':  "Hydrodomus cherche à constituer son équipe en France. Nous n’avons pas de liste de postes fixe pour le moment : pour vous présenter, sélectionnez « Candidature / Recrutement » dans le formulaire.",
   },
 
   en: {
@@ -240,8 +240,8 @@ const translations = {
     'ct.opt.partner':  'Partnership',
     'ct.opt.press':    'Press / Media',
     'ct.opt.other':    'Other',
-    'ct.hiring.tag':   "We're hiring",
-    'ct.hiring.text':  'Hydrodomus is growing its team. If you would like to join us, select "Application / Careers" in the form and introduce yourself. We do not have a fixed list of open roles right now.',
+    'ct.hiring.tag':   "Hiring in France",
+    'ct.hiring.text':  'Hydrodomus is looking to build its team in France. We have no fixed list of open roles right now: to introduce yourself, select "Application / Careers" in the form.',
   }
 };
 
