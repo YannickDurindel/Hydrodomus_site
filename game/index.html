@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Keep the lights on, a hydrogen game · Hydrodomus</title>
+  <meta name="description" content="A two-minute 3D browser game about hydrogen: make it from water at a depot with grid power, and carry it to four places with no grid before their lights go out.">
+  <meta property="og:title" content="Keep the lights on">
+  <meta property="og:description" content="Four sites, no grid, one night. A two-minute browser game about hydrogen.">
+  <meta property="og:image" content="https://hydrodomus.com/game/poster.jpg">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://hydrodomus.com/game/">
+  <link rel="icon" href="../assets/images/hydrodomus-mark.svg" type="image/svg+xml">
+  <link rel="icon" href="../assets/images/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap">
+  <link rel="stylesheet" href="../assets/css/style.css" />
+  <style>
+    .g-top { background: var(--navy); color: #fff; padding: 96px 0 clamp(2.5rem, 5vw, 4rem); }
+    .g-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .75rem 3rem; margin-bottom: 1.75rem; }
+    .g-head h1 { color: #fff; font-size: clamp(2.3rem, 5vw, 3.75rem); line-height: 1; letter-spacing: -0.03em; }
+    .g-head p { max-width: 46ch; color: rgba(255,255,255,.78); font-size: 1.05rem; line-height: 1.55; }
+    .g-stage { position: relative; display: block; width: 100%; height: min(74vh, 780px); min-height: 440px; border-radius: 16px; overflow: hidden; background: #14233f; }
+    .g-stage img, .g-stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: cover; }
+    .g-play { position: absolute; left: 50%; bottom: 9%; translate: -50% 0; background: #ffc36b; color: #231704; font: 700 1.1rem var(--font-body); padding: 1rem 2.2rem; border-radius: 12px; white-space: nowrap; transition: background .2s; }
+    .g-stage:hover .g-play { background: #ffd595; }
+    .g-stage:focus-visible { outline: 3px solid #6fcbff; outline-offset: 4px; }
+    .g-full { display: inline-block; margin-top: 1rem; color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+    .g-facts { padding: clamp(3rem, 6vw, 5rem) 0; background: var(--white); }
+    .g-facts .container { display: grid; grid-template-columns: 5fr 7fr; gap: 2.5rem 5rem; }
+    .g-facts h2 { font-size: clamp(1.7rem, 3vw, 2.4rem); letter-spacing: -0.025em; line-height: 1.1; }
+    .g-facts .container p { margin-top: 1.1rem; line-height: 1.65; color: var(--text); max-width: 48ch; }
+    .g-facts dl { margin: 0; }
+    .g-facts dl div { display: grid; grid-template-columns: 7.5rem 1fr; gap: 1.5rem; align-items: baseline; padding: 1.05rem 0; border-bottom: 1px solid var(--border); }
+    .g-facts dl div:first-child { padding-top: 0; } .g-facts dl div:last-child { border: 0; }
+    .g-facts dt { font: 600 1.7rem/1 var(--font-display); letter-spacing: -0.02em; color: var(--blue); white-space: nowrap; }
+    .g-facts dd { margin: 0; line-height: 1.5; }
+    @media (max-width: 800px) { .g-facts .container { grid-template-columns: 1fr; } .g-stage { height: 62vh; } }
+  </style>
+</head>
+<body>
+
+<nav class="nav" id="main-nav">
+  <a href="../" class="nav-logo">
+    <img src="../assets/images/hydrodomus-mark.svg" alt="Hydrodomus">
+    <span class="nav-logo-name">Hydrodomus</span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="../"        class="nav-page-link" data-i18n="nav.home">Accueil</a></li>
+    <li><a href="../product"   class="nav-page-link" data-i18n="nav.product">Produit</a></li>
+    <li><a href="../contact"   class="nav-page-link" data-i18n="nav.contact">Contact</a></li>
+  </ul>
+  <div class="nav-right">
+    <button class="lang-btn" data-lang="fr">FR</button>
+    <button class="lang-btn" data-lang="en">EN</button>
+  </div>
+  <button class="hamburger" id="hamburger" aria-label="Menu"><span></span><span></span><span></span></button>
+</nav>
+<div class="mobile-menu" id="mobile-menu">
+  <button class="mobile-close" id="mobile-close">✕</button>
+  <a href="../"       class="mobile-nav-link" data-i18n="nav.home">Accueil</a>
+  <a href="../product"  class="mobile-nav-link" data-i18n="nav.product">Produit</a>
+  <a href="../contact"  class="mobile-nav-link" data-i18n="nav.contact">Contact</a>
+  <div class="mobile-lang">
+    <button class="lang-btn" data-lang="fr">FR</button>
+    <button class="lang-btn" data-lang="en">EN</button>
+  </div>
+</div>
+
+<main>
+<section class="g-top">
+  <div class="container">
+    <div class="g-head">
+      <h1>Keep the lights on</h1>
+      <p>Four sites, no grid, one night. Make hydrogen at the depot and truck it out before the lights go dark.</p>
+    </div>
+    <a class="g-stage" id="stage" href="play.html" aria-label="Play Keep the lights on">
+      <img src="poster.jpg" width="1600" height="900" alt="A miniature landscape at night: a depot making hydrogen, and roads to a mountain refuge, a clinic, a building site and a film set">
+      <span class="g-play">Play, 2 minutes</span>
+    </a>
+    <a class="g-full" href="play.html">Open full screen</a>
+  </div>
+</section>
+
+<section class="g-facts">
+  <div class="container">
+    <div>
+      <h2>The numbers in the game are real</h2>
+      <p>Hydrogen does not create energy. It stores energy from the grid, so you can carry it to a place that has none.</p>
+      <p>You get back less than you put in. That is the price of power where no cable reaches.</p>
+    </div>
+    <dl>
+      <div><dt>9 L</dt><dd>of water is split to make 1 kg of hydrogen</dd></div>
+      <div><dt>55 kWh</dt><dd>of electricity goes in, at the depot</dd></div>
+      <div><dt>33 kWh</dt><dd>of energy is held in that kilogram</dd></div>
+      <div><dt>16 kWh</dt><dd>of electricity comes out of a fuel cell on site, with heat and water</dd></div>
+    </dl>
+    <p style="margin:0;font-size:.85rem;color:var(--text-3);max-width:60ch">Rounded textbook figures. Compression and transport are left out. The machine in the game is imaginary and is not a Hydrodomus product.</p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <div class="footer-brand-logo">
+          <img src="../assets/images/hydrodomus-mark.svg" alt="Hydrodomus">
+          <span>Hydrodomus</span>
+        </div>
+        <p data-i18n="ft.tagline">Hydrogène sur site.</p>
+      </div>
+      <div class="footer-col">
+        <h4 data-i18n="ft.nav">Navigation</h4>
+        <ul>
+          <li><a href="../"       data-i18n="nav.home">Accueil</a></li>
+          <li><a href="../product"  data-i18n="nav.product">Produit</a></li>
+          <li><a href="../contact"  data-i18n="nav.contact">Contact</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4 data-i18n="ft.contact">Contact</h4>
+        <ul>
+          <li><a href="mailto:contact@hydrodomus.com">contact@hydrodomus.com</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p><span data-i18n="ft.copy">© 2026 Hydrodomus. Tous droits réservés.</span> · <a class="footer-legal" href="../legal" data-i18n="ft.legal">Mentions légales</a> · <a class="footer-legal" href="../learn/" data-i18n="ft.learn">Apprendre</a> · <a class="footer-legal" href="../calculator/" data-i18n="ft.calc">Calculateur</a></p>
+      <div class="footer-badges">
+        <a class="footer-badge" href="https://www.frenchtech-grandparis.com" target="_blank" rel="noopener">
+          <span data-i18n="ft.frenchtech">Membre de</span>
+          <img src="../assets/images/logo-frenchtech-grandparis.png" alt="La French Tech Grand Paris">
+        </a>
+        <a class="footer-badge footer-badge-onshape" href="https://www.onshape.com" target="_blank" rel="noopener">
+          <img src="../assets/images/onshape-startup-program-badge.png" alt="Onshape Startup Program">
+        </a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script src="../assets/js/main.js"></script>
+<script>
+  // Large screens play inside the page; phones open the game full screen.
+  document.getElementById('stage').addEventListener('click', function (e) {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || matchMedia('(pointer: coarse), (max-width: 800px)').matches) return;
+    e.preventDefault();
+    var box = document.createElement('div'), f = document.createElement('iframe');
+    box.className = 'g-stage'; f.src = 'play.html'; f.title = 'Keep the lights on'; f.allow = 'clipboard-write; autoplay; fullscreen';
+    box.appendChild(f); this.replaceWith(box); f.onload = function () { f.focus(); };
+  });
+</script>
+</body>
+</html>
