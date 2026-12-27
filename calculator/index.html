@@ -167,20 +167,22 @@
 
 <script src="../assets/js/main.js"></script>
 <script>
-/* Hydrodomus sizing and cost model. Estimates before pilot, +/-25 %. */
-const K = {
-  NM3_KG: 1 / 0.0899, KWH_KG: 55, L_KG: 11, STACK_KGD: 2.43, KWH_PER_L: 3.0, UPKEEP: 5.0, CADRE_NM3: 150,
-  CONT: 0.20, SERV: [15, 40], BIZ: 1.25,
-  RHO: { 30: 2.5, 350: 23.3, 500: 30.8, 900: 48.5 },          // kg/m3 at 15 C (NIST approx.)
-  USABLE: { lp: 0.90, hp_low: 0.94, hp_vessel: 0.50 },          // E: share of stored H2 deliverable
-  LP_EUR_M3: [3.0, 6.0],                                         // E: 30 bar steel vessels, k EUR per m3
-  CYL50: [1.2, 2.0],                                            // E: rounded range, 50 L 500 bar cylinder + valve/frame share
-  CYL900_EUR_L: [0.06, 0.12],                                    // E: 900 bar composite/Type 2, k EUR per litre
-  COMP_NM3H: 6,                                                  // E: flow per compressor unit (verify)
-  COMP: { 350: [25, 31], 500: [30, 40], 900: [60, 110] },        // E: rounded ranges, k EUR per unit
-  FILL_LP_NM3H: 1000
+/* Hydrodomus sizing estimate. Rounded public price bands, not a cost breakdown. */
+const K = { NM3_KG: 1 / 0.0899, KWH_KG: 55, L_KG: 11, MODULE_KGD: 2.5, KWH_PER_L: 3.0, CADRE_NM3: 150,
+  RHO: { 30: 2.5, 350: 23.3, 500: 30.8, 900: 48.5 }, USABLE: { lp: 0.90, hp_low: 0.94, hp_vessel: 0.50 }, FILL_LP_NM3H: 1000 };
+// Whole-system price bands, k EUR, rounded to 25: [kg per day, low, high]
+const BANDS = {
+  tank: [[2, 75, 175], [5, 150, 275], [10, 200, 375], [20, 300, 550], [30, 425, 725], [50, 625, 1050]],
+  bank: [[2, 125, 250], [5, 200, 375], [10, 250, 475], [20, 400, 700], [30, 550, 900], [50, 800, 1300]],
+  p350: [[2, 150, 300], [5, 225, 425], [10, 275, 525], [20, 450, 775], [30, 600, 1025], [50, 875, 1425]],
+  p700: [[2, 250, 575], [5, 325, 700], [10, 400, 800], [20, 600, 1150], [30, 800, 1500], [50, 1100, 2000]]
 };
-const sc = (r, f, e) => [r[0] * Math.pow(f, e), r[1] * Math.pow(f, e)];
+function band(key, kgd) {
+  const t = BANDS[key], x = Math.max(2, Math.min(50, kgd));
+  let j = 1; while (j < t.length - 1 && x > t[j][0]) j++;
+  const a = t[j - 1], b = t[j], w = (x - a[0]) / (b[0] - a[0]);
+  return [1, 2].map(k => Math.round((a[k] + w * (b[k] - a[k])) / 25) * 25);
+}
 
 const OPTS = ["dry", "purity", "water", "mobile", "cold", "disp", "precool", "n2"];
 const PRESETS = {
@@ -195,59 +197,27 @@ function model(i) {
   const kg = i.unit === "kg" ? i.amt : i.amt / K.NM3_KG, daily = kg * i.fpd;
   let store = i.store;
   if (i.deliv !== "0" && store !== "hp") store = "hp";                    // vessel filling needs compressed storage
-  const nStack = store === "none" ? Math.ceil(Math.max(daily, kg * 24 / i.fillh) / K.STACK_KGD)
-                                  : Math.ceil(daily / K.STACK_KGD);
-  const n = Math.max(1, nStack), f = n / 4, prod = n * K.STACK_KGD;
-  const parts = [];
-  const add = (key, r, tag) => parts.push({ key, r, tag });
-  add("stacks", [n * 49.9 / 4, n * 61.4 / 4], "Q/B");
-  add(i.opts.water ? "water_raw" : "water_di", i.opts.water ? sc([1.6, 3.4], f, 0.6) : sc([0.6, 1.2], f, 0.6), "B/E");
-  if (i.opts.dry) add("dry", sc([4.0, 10.0], f, 0.6), "B");
-  if (i.opts.purity) add("purity", sc([3.5, 8.2], f, 0.6), "B");
-  add("power", sc([10.0, 25.0], f, 1.0), "B");
-  add("safety", sc([10.1, 25.6], f, 0.3), "B");
-  add("controls", sc([9.5, 23.0], f, 0.3), "B");
-  add(i.opts.mobile ? "mobile" : "fixed", i.opts.mobile ? sc([12.5, 31.5], f, 0.5) : sc([6.0, 15.0], f, 0.5), "B/E");
-  if (i.opts.cold) add("cold", sc([4.0, 10.0], f, 0.5), "E");
-  if (i.opts.n2) add("n2", [4.0, 9.0], "E");
-
-  const st = { type: store, bar: 0, m3: 0, mass: 0, ncyl: 0, ncomp: 0, flow: 0 };
-  if (store === "lp") {
-    st.bar = 30; st.m3 = kg / K.RHO[30] / K.USABLE.lp;
-    add("lpstore", [st.m3 * K.LP_EUR_M3[0], st.m3 * K.LP_EUR_M3[1]], "E");
-  }
+  const need = store === "none" ? Math.max(daily, kg * 24 / i.fillh) : daily;
+  const n = Math.max(1, Math.ceil(need / K.MODULE_KGD - 1e-9)), prod = n * K.MODULE_KGD;
+  const st = { bar: 0, m3: 0, mass: 0, flow: 0, comp: store === "hp" };
+  if (store === "lp") { st.bar = 30; st.m3 = kg / K.RHO[30] / K.USABLE.lp; }
   if (store === "hp") {
     st.bar = i.deliv === "0" ? 350 : i.deliv === "350" ? 500 : 900;
     const use = i.deliv === "0" ? K.USABLE.hp_low : K.USABLE.hp_vessel;
-    st.m3 = Math.max(kg, i.deliv === "0" ? 0 : daily / 4) / K.RHO[st.bar] / use;   // vessels: at least a quarter-day buffer
-    st.flow = prod / 24 * K.NM3_KG; st.ncomp = Math.ceil(st.flow / K.COMP_NM3H);
-    const cb = st.bar <= 350 ? 350 : st.bar;
-    add("comp", [st.ncomp * K.COMP[cb][0], st.ncomp * K.COMP[cb][1]], st.bar <= 350 ? "Q" : "E");
-    add("lpbuf", sc([1.5, 4.0], f, 0.5), "B");
-    add("hppipe", st.bar >= 900 ? [10, 25] : [5, 12], "B/E");
-    if (st.bar <= 500) {
-      st.ncyl = Math.max(1, Math.ceil(st.m3 * 1000 / 50)); st.mass = st.ncyl * 0.09;
-      add("hpstore", [st.ncyl * K.CYL50[0], st.ncyl * K.CYL50[1]], "Q/E");
-    } else {
-      st.mass = st.m3 * 1000 * 0.0012;                                              // E: ~1.2 kg per litre, composite
-      add("hpstore", [st.m3 * 1000 * K.CYL900_EUR_L[0], st.m3 * 1000 * K.CYL900_EUR_L[1]], "E");
-    }
+    st.m3 = Math.max(kg, i.deliv === "0" ? 0 : daily / 4) / K.RHO[st.bar] / use;
+    st.flow = prod / 24 * K.NM3_KG;
+    st.mass = st.m3 * (st.bar <= 500 ? 1.8 : 1.2);
   }
-  if (i.deliv === "0") add("manifold", [2.0, 5.0], "E");
-  else if (i.opts.disp) add(i.deliv === "700" ? "disp700" : "disp350", i.deliv === "700" ? [25, 60] : [9, 21], i.deliv === "700" ? "E" : "B");
-  if (i.deliv === "700" && i.opts.precool) add("precool", [30, 80], "E");
-
-  const hw = [0, 1].map(k => parts.reduce((s, p) => s + p.r[k], 0));
-  const tot = [0, 1].map(k => (hw[k] * (1 + K.CONT) + K.SERV[k]) * K.BIZ);
-  const kwh = prod * K.KWH_KG + (st.ncomp ? prod * (st.bar >= 900 ? 4 : 2.5) : 0);   // E: compression kWh/kg
+  const tot = band(i.deliv === "350" ? "p350" : i.deliv === "700" ? "p700" : store === "hp" ? "bank" : "tank", prod);
+  const kwh = prod * K.KWH_KG + (st.comp ? prod * (st.bar >= 900 ? 4 : 2.5) : 0);
   let fill;
   if (store === "none") fill = kg / prod * 24 * 60;
   else if (i.deliv === "0") fill = kg * K.NM3_KG / K.FILL_LP_NM3H * 60;
   else fill = null;
   const housing = !i.opts.mobile ? "skid" : n <= 6 && st.m3 < 1.5 ? "trailer" : n <= 16 ? "c20" : "c40";
-  return { kg, daily, store, n, prod, parts, hw, tot, mid: (tot[0] + tot[1]) / 2, kwh, kw: kwh / 24,
-           water: prod * K.L_KG, diesel: kwh / K.KWH_PER_L, st, fill, refill: store !== "none" ? kg / prod * 24 * 60 : null,
-           housing, under: prod < daily - 1e-9 };
+  return { kg, daily, store, n, prod, tot, mid: (tot[0] + tot[1]) / 2, kwh, kw: kwh / 24, water: prod * K.L_KG,
+           diesel: kwh / K.KWH_PER_L, st, fill, refill: store !== "none" ? kg / prod * 24 * 60 : null, housing,
+           big: prod > 50, under: prod < daily - 1e-9 };
 }
 
 const C = {
@@ -269,16 +239,12 @@ const C = {
     stack: n => `${n} stack${n > 1 ? "s" : ""}`, perDay: "kg/day", none: "none", protocol: "per vessel fill protocol",
     house: { trailer: "trailer", c20: "20 ft container", c40: "40 ft container", skid: "fixed skid" },
     st: { lp: "low-pressure tanks", hp: "compressed bank" }, comp: (n, f) => `${n} unit${n > 1 ? "s" : ""}, ${f} Nm³/h`,
-    h_cost: "Estimated cost", c_item: "Subsystem", c_low: "Low", c_high: "High", c_src: "Basis",
-    c: { stacks: "Electrolyser stacks and balance of plant", water_raw: "Water treatment (raw water)", water_di: "Water feed (DI water supplied)", dry: "Gas drying",
-         purity: "Purification to fuel-cell grade", power: "Power conversion", safety: "Safety systems", controls: "Controls and instrumentation",
-         mobile: "Trailer or container, enclosure", fixed: "Skid and enclosure", cold: "Cold-weather pack", n2: "Nitrogen purge generator",
-         lpstore: "Low-pressure storage", comp: "Compressors", lpbuf: "Compressor inlet buffer", hppipe: "High-pressure piping", hpstore: "High-pressure storage",
-         manifold: "Low-pressure fill manifold", disp350: "350 bar dispenser", disp700: "700 bar dispenser", precool: "Pre-cooling unit" },
-    t_hw: "Hardware", t_tot: "System cost",
+    h_cost: "Estimated cost",
+    t_tot: "System cost",
     pf: "Cost per fill", pkg: "Cost per kg", pnm3: "Cost per Nm³",
+    w_big: "Above 50 kg per day the price band is only a floor. Write to us.",
     w_under: "Note: demand exceeds production; increase storage or stacks.",
-    note: "Estimates before our first pilot (early 2027), ±25 %, not a quote. Based on European supplier prices and our pilot bill of materials, including contingency, engineering and business costs. Electrolyser stacks of 2.43 kg/day each; about 55 kWh per kg. Cost per fill spreads the system over the amortisation period at the chosen cadence, plus energy and maintenance. 700 bar figures are less mature than 350 bar.",
+    note: "Estimates, not a quote. Our unit is designed and not yet built. The price band is rounded and does not change with every option; it narrows with an offer made for your site. About 55 kWh per kg for the electrolyser, plus compression. Cost per fill spreads the system over the chosen years, plus energy and maintenance. 700 bar figures are less mature than 350 bar.",
     cta: "Discuss your case" },
   fr: { tag: "Calculateur", title: "Hydrogène sur site : taille, énergie et coût",
     sub: "Décrivez ce que vous devez remplir. Le calculateur dimensionne l'électrolyseur, le stockage et la compression, et donne puissance, eau, encombrement et coût estimé.",
@@ -298,16 +264,12 @@ const C = {
     stack: n => `${n} stack${n > 1 ? "s" : ""}`, perDay: "kg/jour", none: "aucun", protocol: "selon le protocole du réservoir",
     house: { trailer: "remorque", c20: "conteneur 20 pieds", c40: "conteneur 40 pieds", skid: "skid fixe" },
     st: { lp: "réservoirs basse pression", hp: "banc compressé" }, comp: (n, f) => `${n} unité${n > 1 ? "s" : ""}, ${f} Nm³/h`,
-    h_cost: "Coût estimé", c_item: "Sous-ensemble", c_low: "Bas", c_high: "Haut", c_src: "Base",
-    c: { stacks: "Stacks d'électrolyse et périphériques", water_raw: "Traitement de l'eau (eau brute)", water_di: "Alimentation en eau (eau DI fournie)", dry: "Séchage du gaz",
-         purity: "Purification qualité pile à combustible", power: "Conversion de puissance", safety: "Systèmes de sécurité", controls: "Contrôle-commande et instrumentation",
-         mobile: "Remorque ou conteneur, enveloppe", fixed: "Skid et enveloppe", cold: "Pack grand froid", n2: "Générateur d'azote",
-         lpstore: "Stockage basse pression", comp: "Compresseurs", lpbuf: "Tampon d'aspiration", hppipe: "Tuyauterie haute pression", hpstore: "Stockage haute pression",
-         manifold: "Rampe de remplissage basse pression", disp350: "Distributeur 350 bar", disp700: "Distributeur 700 bar", precool: "Groupe de pré-refroidissement" },
-    t_hw: "Matériel", t_tot: "Coût du système",
+    h_cost: "Coût estimé",
+    t_tot: "Coût du système",
     pf: "Coût par remplissage", pkg: "Coût par kg", pnm3: "Coût par Nm³",
+    w_big: "Au-delà de 50 kg par jour, la fourchette n’est qu’un minimum. Écrivez-nous.",
     w_under: "Attention : la demande dépasse la production ; augmentez le stockage ou les stacks.",
-    note: "Estimations avant notre premier pilote (début 2027), ±25 %, pas un devis. Basées sur des prix de fournisseurs européens et notre nomenclature pilote, aléas, ingénierie et frais de structure inclus. Stacks d'électrolyse de 2,43 kg/jour chacun ; environ 55 kWh par kg. Le coût par remplissage amortit le système sur la durée choisie à la cadence indiquée, plus l'énergie et la maintenance. Les chiffres 700 bar sont moins mûrs que ceux à 350 bar.",
+    note: "Estimations, pas un devis. Notre unité est conçue et pas encore construite. La fourchette est arrondie et ne varie pas avec chaque option ; elle se resserre avec une offre établie pour votre site. Environ 55 kWh par kg pour l’électrolyseur, plus la compression. Le coût par remplissage amortit le système sur la durée choisie, plus l’énergie et la maintenance. Les chiffres 700 bar sont moins mûrs que ceux à 350 bar.",
     cta: "Parlons de votre cas" }
 };
 const L = () => (localStorage.getItem("hd_lang") === "fr" ? "fr" : "en");
@@ -358,18 +320,16 @@ function render() {
   const st = m.st;
   const storeTxt = m.store === "none" ? c.none
     : m.store === "lp" ? `${c.st.lp}, 30 bar, ${nf(st.m3, 1)} m³`
-    : st.ncyl ? `${c.st.hp}, ${st.bar} bar, ${st.ncyl} × 50 L (${nf(st.m3, 2)} m³, ~${nf(st.mass, 1)} t)`
-    : `${c.st.hp}, ${st.bar} bar, ${nf(st.m3 * 1000)} L (~${nf(st.mass, 1)} t)`;
+    : `${c.st.hp}, ${st.bar} bar, ${nf(st.m3, 2)} m³ (~${nf(st.mass, 1)} t)`;
   $("specs").innerHTML = "<tbody>" +
-    row(c.r.stacks, `${c.stack(m.n)}`) + row(c.r.prod, `${nf(m.prod, 1)} ${c.perDay}`, true) +
+    row(c.r.prod, `${nf(m.prod, 1)} ${c.perDay}`, true) +
     row(c.r.fill, m.fill == null ? c.protocol : dur(m.fill), true) +
     (m.refill != null ? row(c.r.refill, dur(m.refill)) : "") +
-    row(c.r.storage, storeTxt) + row(c.r.comp, st.ncomp ? c.comp(st.ncomp, nf(st.flow, 1)) : c.none) +
+    row(c.r.storage, storeTxt) + row(c.r.comp, st.comp ? `${nf(st.flow, 1)} Nm³/h` : c.none) +
     row(c.r.house, c.house[m.housing]) + row(c.r.kw, `${nf(m.kw, 1)} kW`, true) + row(c.r.kwh, `${nf(m.kwh)} kWh`) +
     row(c.r.kwhkg, `${nf(m.kwh / m.prod, 1)} kWh`) + row(c.r.eff, `${nf(3330 / (m.kwh / m.prod))} %`, true) +
     row(c.r.water, `${nf(m.water)} L`) + row(c.r.diesel, `${nf(m.diesel)} L`) +
     row(c.r.cadres, nf(m.daily * K.NM3_KG / K.CADRE_NM3, 1)) + "</tbody>";
-  const k = v => nf(v * (1 + K.CONT) * K.BIZ, 0);
   $("costs").innerHTML = "<tbody>" +
     `<tr class="key"><td>${c.t_tot}</td><td>${eur(m.tot[0])} – ${eur(m.tot[1]).replace("~", "")}</td></tr>` +
     `<tr class="key"><td>${c.pf}</td><td>${nf(perFill, perFill < 20 ? 2 : 0)} €</td></tr>` +
@@ -382,7 +342,7 @@ function render() {
     `<div class="stat"><div class="v">${eur(m.mid)}</div><div class="l">${c.s_cost}</div></div>` +
     `<div class="stat"><div class="v">${nf(m.kw)} kW</div><div class="l">${c.s_kw}</div></div>` +
     `<div class="stat"><div class="v">${nf(perKg, 1)} €</div><div class="l">${c.s_fill}</div></div>`;
-  $("warn").textContent = m.under ? c.w_under : "";
+  $("warn").textContent = m.under ? c.w_under : m.big ? c.w_big : "";
 }
 document.querySelectorAll("#f input, #f select").forEach(el => el.addEventListener("input", render));
 $("power").addEventListener("change", () => { $("eprice").value = $("power").value === "genset" ? 1.6 : 0.15; render(); });
